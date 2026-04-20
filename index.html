@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>L'Escapattes — CRM</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐕</text></svg>"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --em:       #0a7c5c;
+  --em-dark:  #065c44;
+  --em-light: #e0f5ee;
+  --em-mid:   #1aad82;
+  --em-pale:  #c2ead9;
+  --purple:       #3C3489;
+  --purple-light: #EEEDFE;
+  --amber-light:  #FAEEDA;
+  --amber:        #633806;
+  --gray-light:   #F1EFE8;
+  --gray:         #444441;
+  --red-light:    #FCEBEB;
+  --red:          #A32D2D;
+  --bg:    #f0faf5;
+  --white: #ffffff;
+  --text:  #0d1f18;
+  --muted: #4a7a65;
+  --brd:   rgba(10,124,92,0.15);
+  --r:  12px;
+  --rs: 8px;
+  --rp: 99px;
+  --nav-h: 58px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html,body { height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--bg); color:var(--text); }
+
+/* LOGIN */
+#login-screen {
+  position:fixed; inset:0; z-index:100;
+  background:linear-gradient(160deg,var(--em-dark) 0%,var(--em) 55%,var(--em-mid) 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 24px;
+}
+.lg-logo  { font-size:56px; margin-bottom:10px; }
+.lg-title { font-size:28px; font-weight:700; color:#fff; margin-bottom:4px; }
+.lg-sub   { font-size:14px; color:rgba(255,255,255,0.65); margin-bottom:36px; }
+.lg-box   { background:rgba(255,255,255,0.13); backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,0.28); border-radius:20px; padding:28px 24px; width:100%; max-width:360px; }
+.lg-label { font-size:11px; font-weight:700; color:rgba(255,255,255,0.75); margin-bottom:8px; display:block; text-transform:uppercase; letter-spacing:0.6px; }
+.lg-input { width:100%; padding:14px 16px; font-size:16px; border:1.5px solid rgba(255,255,255,0.3); border-radius:var(--rs); background:rgba(255,255,255,0.15); color:#fff; outline:none; font-family:inherit; letter-spacing:2px; }
+.lg-input::placeholder { letter-spacing:0; color:rgba(255,255,255,0.45); }
+.lg-input:focus { border-color:rgba(255,255,255,0.75); }
+.lg-btn   { width:100%; margin-top:14px; padding:14px; font-size:15px; font-weight:700; border:none; border-radius:var(--rs); background:#fff; color:var(--em-dark); cursor:pointer; font-family:inherit; }
+.lg-btn:active { opacity:0.85; }
+.lg-err   { font-size:13px; color:#ffcdd2; text-align:center; margin-top:10px; min-height:18px; }
+
+/* LAYOUT */
+.app { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+
+/* TOPBAR : logo + onglets pleine largeur + bouton + */
+.topbar {
+  height:var(--nav-h);
+  background:var(--em-dark);
+  display:flex; align-items:stretch;
+  flex-shrink:0;
+}
+.app-logo {
+  display:flex; align-items:center; gap:6px;
+  padding:0 12px;
+  font-size:13px; font-weight:700; color:#fff;
+  white-space:nowrap; flex-shrink:0;
+  border-right:1px solid rgba(255,255,255,0.12);
+}
+.app-logo .dog { font-size:20px; }
+/* Les 3 onglets partagent toute la largeur disponible */
+.top-tabs { display:flex; flex:1; align-items:stretch; }
+.top-tab {
+  flex:1;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; font-size:11px; font-weight:600;
+  color:rgba(255,255,255,0.58);
+  cursor:pointer; border:none; background:none;
+  border-bottom:3px solid transparent;
+  transition:background 0.1s, color 0.1s, border-color 0.1s;
+  letter-spacing:0.2px;
+}
+.top-tab .ico { font-size:17px; line-height:1; }
+.top-tab.active { color:#fff; background:rgba(255,255,255,0.10); border-bottom-color:#fff; }
+.top-tab:active { background:rgba(255,255,255,0.15); }
+/* bouton + à droite */
+.add-btn {
+  width:46px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,0.14); border:none;
+  border-left:1px solid rgba(255,255,255,0.12);
+  color:#fff; font-size:22px; cursor:pointer;
+}
+.add-btn:active { background:rgba(255,255,255,0.28); }
+
+/* VIEWS */
+.views { flex:1; overflow:hidden; position:relative; }
+.view  { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px; display:none; }
+.view.active { display:block; }
+
+/* BUTTONS */
+.btn       { padding:9px 16px; font-size:13px; border-radius:var(--rs); cursor:pointer; border:1px solid var(--brd); background:transparent; color:var(--text); font-family:inherit; }
+.btn-em    { background:var(--em); color:#fff; border-color:var(--em); font-weight:600; }
+.btn-sm    { padding:5px 11px; font-size:12px; }
+.btn-call  { display:inline-flex; align-items:center; gap:5px; padding:8px 14px; font-size:13px; border-radius:var(--rp); border:none; background:var(--em-light); color:var(--em-dark); font-weight:600; cursor:pointer; }
+.btn-sms   { display:inline-flex; align-items:center; gap:5px; padding:8px 14px; font-size:13px; border-radius:var(--rp); border:none; background:var(--purple-light); color:var(--purple); font-weight:600; cursor:pointer; }
+.btn-warn  { background:var(--amber-light); color:var(--amber); border-color:var(--amber); font-weight:600; }
+.btn-danger{ color:var(--red); border-color:var(--red); }
+
+/* SEARCH */
+.search-wrap { margin-bottom:12px; }
+.search-wrap input { width:100%; padding:10px 14px; font-size:15px; border:1px solid var(--brd); border-radius:var(--rs); background:var(--white); color:var(--text); outline:none; font-family:inherit; }
+.search-wrap input:focus { border-color:var(--em); }
+
+/* CARDS */
+.card { background:var(--white); border:1px solid var(--brd); border-radius:var(--r); padding:14px; margin-bottom:10px; cursor:pointer; box-shadow:0 1px 4px rgba(10,124,92,0.07); }
+.card:active { background:#f4fdf8; }
+.card-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.avatar { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex-shrink:0; }
+.card-name { font-size:15px; font-weight:700; }
+.phone-row { display:flex; align-items:center; justify-content:space-between; margin-top:3px; }
+.phone-txt { font-size:12px; color:var(--muted); }
+.pbtns { display:flex; gap:6px; }
+.pbtns button { width:30px; height:30px; border-radius:50%; border:none; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; }
+.pb-call { background:var(--em-light); }
+.pb-sms  { background:var(--purple-light); }
+.dog-chip { background:var(--bg); border:1px solid var(--brd); border-radius:var(--rs); padding:7px 10px; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.dog-chip-name    { font-size:13px; font-weight:700; }
+.dog-chip-details { font-size:11px; color:var(--muted); }
+.card-foot { display:flex; align-items:center; justify-content:space-between; }
+.tags { display:flex; gap:5px; flex-wrap:wrap; }
+.tag          { font-size:10px; padding:3px 9px; border-radius:var(--rp); font-weight:700; }
+.tag-active   { background:var(--em-light); color:var(--em-dark); }
+.tag-prospect { background:var(--amber-light); color:var(--amber); }
+.tag-inactive { background:var(--gray-light); color:var(--gray); }
+.tag-rdv      { background:var(--purple-light); color:var(--purple); }
+.tarif-pill { font-size:13px; font-weight:700; color:var(--em-dark); background:var(--em-light); padding:4px 11px; border-radius:var(--rp); border:1px solid var(--em-pale); }
+
+/* SHEET */
+.sheet-bg { position:fixed; inset:0; background:rgba(4,68,51,0.5); z-index:30; display:none; align-items:flex-end; }
+.sheet-bg.open { display:flex; }
+.sheet { background:var(--white); border-radius:20px 20px 0 0; width:100%; max-height:92vh; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:env(safe-area-inset-bottom); animation:sup 0.25s ease; }
+@keyframes sup { from{transform:translateY(50px);opacity:0} to{transform:translateY(0);opacity:1} }
+.sh-handle { width:36px; height:4px; background:var(--em-pale); border-radius:2px; margin:12px auto 0; }
+.sh-body   { padding:16px 16px 28px; }
+.sh-av   { width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; margin-bottom:8px; }
+.sh-name { font-size:19px; font-weight:800; margin-bottom:2px; }
+.sh-sub  { font-size:12px; color:var(--muted); margin-bottom:10px; }
+.ph-bar  { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.dog-box { background:var(--bg); border:1px solid var(--brd); border-radius:var(--r); padding:12px; margin:12px 0; }
+.dog-bh  { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.dog-bn  { font-size:16px; font-weight:700; }
+.dog-br  { font-size:12px; color:var(--muted); }
+.dog-stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.dstat { background:var(--white); border:1px solid var(--brd); border-radius:var(--rs); padding:8px; text-align:center; }
+.dsl   { font-size:10px; color:var(--muted); margin-bottom:2px; }
+.dsv   { font-size:15px; font-weight:700; }
+.dsv.g { color:var(--em); }
+.stitle { font-size:11px; font-weight:700; color:var(--em); text-transform:uppercase; letter-spacing:0.5px; margin:14px 0 8px; }
+.rdv-it { display:flex; align-items:flex-start; gap:8px; padding:9px; background:var(--bg); border:1px solid var(--brd); border-radius:var(--rs); margin-bottom:6px; }
+.rdv-dot { width:8px; height:8px; border-radius:50%; background:var(--em); margin-top:4px; flex-shrink:0; }
+.rdv-it-info { flex:1; font-size:13px; }
+.rdv-it-title { font-weight:700; margin-bottom:1px; }
+.rdv-it-date  { font-size:12px; color:var(--muted); }
+.rdv-it-acts  { display:flex; gap:6px; margin-top:6px; }
+.call-it { display:flex; align-items:center; gap:10px; padding:8px; background:var(--bg); border-radius:var(--rs); margin-bottom:6px; }
+.cico { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.cico.out    { background:var(--em-light); }
+.cico.sms    { background:var(--purple-light); }
+.cico.missed { background:var(--red-light); }
+.notes-area { width:100%; min-height:80px; padding:10px; font-size:14px; border:1px solid var(--brd); border-radius:var(--rs); background:var(--bg); color:var(--text); resize:vertical; font-family:inherit; }
+.notes-area:focus { border-color:var(--em); outline:none; }
+
+/* AGENDA */
+.cal-hd  { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.cal-nav { display:flex; gap:4px; }
+.cal-nav button { width:34px; height:34px; border:1px solid var(--brd); background:var(--white); border-radius:var(--rs); font-size:16px; cursor:pointer; color:var(--em); }
+.cal-mo { font-size:15px; font-weight:800; color:var(--em-dark); }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-bottom:12px; }
+.cal-dh { text-align:center; font-size:11px; color:var(--em); padding:4px 0; font-weight:700; }
+.cal-day { min-height:50px; border:1px solid var(--brd); border-radius:6px; padding:3px; cursor:pointer; background:var(--white); }
+.cal-day.today    { border-color:var(--em); border-width:2px; }
+.cal-day.selected { background:var(--em-light); border-color:var(--em); }
+.cal-day.other    { opacity:0.3; }
+.cal-dn { font-size:11px; color:var(--muted); }
+.cal-day.today .cal-dn { color:var(--em-dark); font-weight:800; }
+.chip { font-size:9px; padding:1px 4px; border-radius:3px; margin-bottom:1px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.day-box { background:var(--white); border:1px solid var(--brd); border-radius:var(--r); padding:14px; box-shadow:0 1px 4px rgba(10,124,92,0.07); }
+.day-rdv { padding:10px; border:1px solid var(--brd); border-radius:var(--rs); margin-bottom:8px; background:var(--bg); }
+.drt { font-size:11px; color:var(--em); font-weight:700; margin-bottom:2px; }
+.drn { font-size:14px; font-weight:700; margin-bottom:2px; }
+.drc { font-size:12px; color:var(--muted); margin-bottom:6px; }
+.day-rdv-acts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+
+/* PRESTATIONS */
+.pc { background:var(--white); border:1px solid var(--brd); border-radius:var(--r); padding:12px 14px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 4px rgba(10,124,92,0.07); }
+.pc-name { font-size:14px; font-weight:700; margin-bottom:3px; }
+.pc-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.catpill { font-size:10px; padding:2px 8px; border-radius:var(--rp); font-weight:700; }
+.pc-dur  { font-size:11px; color:var(--muted); }
+.pc-tar  { font-size:17px; font-weight:800; color:var(--em); white-space:nowrap; }
+
+/* MODAL */
+.modal-bg { position:fixed; inset:0; background:rgba(4,68,51,0.5); z-index:40; display:none; align-items:center; justify-content:center; padding:16px; }
+.modal-bg.open { display:flex; }
+.modal { background:var(--white); border-radius:var(--r); width:100%; max-width:440px; max-height:90vh; overflow-y:auto; padding:20px; }
+.mod-tit { font-size:16px; font-weight:800; color:var(--em-dark); margin-bottom:18px; }
+.fg  { margin-bottom:12px; }
+.fl  { font-size:12px; color:var(--em); margin-bottom:4px; display:block; font-weight:700; }
+.fi  { width:100%; padding:11px 12px; font-size:15px; border:1px solid var(--brd); border-radius:var(--rs); background:var(--bg); color:var(--text); outline:none; font-family:inherit; }
+.fi:focus { border-color:var(--em); }
+.fr  { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.fr3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.mod-foot { display:flex; gap:10px; margin-top:18px; }
+.mod-foot .btn { flex:1; text-align:center; }
+.sep { font-size:11px; font-weight:700; color:var(--em); text-transform:uppercase; letter-spacing:0.5px; margin:14px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--brd); }
+
+/* TOAST */
+.toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(60px); background:var(--em-dark); color:#fff; padding:10px 20px; border-radius:var(--rp); font-size:13px; z-index:99; transition:transform 0.2s; white-space:nowrap; pointer-events:none; }
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+.loader { display:flex; align-items:center; justify-content:center; padding:40px; color:var(--muted); font-size:14px; gap:10px; }
+.spin   { width:18px; height:18px; border:2px solid var(--em-pale); border-top-color:var(--em); border-radius:50%; animation:rot 0.6s linear infinite; }
+@keyframes rot { to{transform:rotate(360deg)} }
+.empty  { text-align:center; padding:40px 20px; color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="lg-logo">🐕</div>
+  <div class="lg-title">L'Escapattes</div>
+  <div class="lg-sub">Salon de toilettage — Accès privé</div>
+  <div class="lg-box">
+    <label class="lg-label">Mot de passe</label>
+    <input class="lg-input" type="password" id="pwd" placeholder="••••••••••••" onkeydown="if(event.key==='Enter')login()"/>
+    <button class="lg-btn" onclick="login()">Se connecter</button>
+    <div class="lg-err" id="lg-err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app" id="app" style="display:none">
+  <div class="topbar">
+    <div class="app-logo"><span class="dog">🐕</span> Escapattes</div>
+    <div class="top-tabs">
+      <button class="top-tab active" id="nav-clients"     onclick="showView('clients')">
+        <span class="ico">👤</span>Clients
+      </button>
+      <button class="top-tab"        id="nav-agenda"      onclick="showView('agenda')">
+        <span class="ico">📅</span>Agenda
+      </button>
+      <button class="top-tab"        id="nav-prestations" onclick="showView('prestations')">
+        <span class="ico">✂️</span>Tarifs
+      </button>
+    </div>
+    <button class="add-btn" onclick="openFab()">+</button>
+  </div>
+
+  <div class="views">
+    <!-- CLIENTS -->
+    <div class="view active" id="view-clients">
+      <div class="search-wrap"><input type="search" placeholder="Rechercher client, chien, race…" id="search-input" oninput="filterClients()"/></div>
+      <div id="clients-list"></div>
+    </div>
+    <!-- AGENDA -->
+    <div class="view" id="view-agenda">
+      <div class="cal-hd">
+        <div class="cal-nav"><button onclick="changeMonth(-1)">‹</button><button onclick="changeMonth(1)">›</button></div>
+        <span class="cal-mo" id="cal-mo"></span>
+        <button class="btn btn-sm" style="color:var(--em);border-color:var(--em)" onclick="goToday()">Auj.</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="day-box">
+        <div class="stitle" id="day-lbl">Aujourd'hui</div>
+        <div id="day-rdvs"></div>
+      </div>
+    </div>
+    <!-- PRESTATIONS -->
+    <div class="view" id="view-prestations">
+      <div id="prest-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET DETAIL CLIENT -->
+<div class="sheet-bg" id="sheet-bg" onclick="closeSheet(event)">
+  <div class="sheet">
+    <div class="sh-handle"></div>
+    <div class="sh-body" id="sh-body"></div>
+  </div>
+</div>
+
+<!-- MODAL (ajout/édition) -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="mod-tit" id="mod-tit"></div>
+    <div id="mod-body"></div>
+    <div class="mod-foot">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-em" id="mod-save-btn" onclick="saveModal()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SB_URL = 'https://lvlelxufszroallnlpdo.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2bGVseHVmc3pyb2FsbG5scGRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2ODA2NTIsImV4cCI6MjA5MjI1NjY1Mn0.0ZY4uz5h7fDnSqYu0f6GMJ5zPPzgOQV8x4uV9H_yJwU';
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+const AVS=[['#e0f5ee','#065c44'],['#EEEDFE','#3C3489'],['#FAEEDA','#633806'],['#FAECE7','#4A1B0C'],['#E6F1FB','#0C447C'],['#EAF3DE','#27500A'],['#FBEAF0','#4B1528']];
+const MFR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const DFR=['L','M','M','J','V','S','D'];
+const CATS={
+  bain:{l:'Bain & séchage',bg:'#E6F1FB',c:'#0C447C'},
+  coupe:{l:'Coupe & toilette',bg:'#EEEDFE',c:'#3C3489'},
+  soin:{l:'Soins',bg:'#e0f5ee',c:'#065c44'},
+  extra:{l:'Supplément',bg:'#FAEEDA',c:'#633806'}
+};
+
+let clients=[],chiens=[],prests=[],rdvs=[],calls=[];
+let view='clients', mtype='', detId=null, editRdvId=null;
+const today=new Date();
+let curMo=new Date(today.getFullYear(),today.getMonth(),1);
+let selDate=new Date(today);
+
+const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const av=i=>AVS[i%AVS.length];
+const ds=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fd=d=>{const[y,m,day]=d.split('-');return `${parseInt(day)} ${MFR[parseInt(m)-1].slice(0,3)}.`;};
+const fdur=m=>m>=60?(m%60===0?`${m/60}h`:`${Math.floor(m/60)}h${m%60}`):`${m}min`;
+const ftel=t=>(t||'').replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+const chOf=id=>chiens.find(c=>c.client_id===id);
+
+function toast(msg){const e=document.getElementById('toast');e.textContent=msg;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2500);}
+
+/* ── LOGIN ─────────────────────────────────────────── */
+async function login(){
+  const pwd=document.getElementById('pwd').value.trim();
+  if(!pwd){document.getElementById('lg-err').textContent='Veuillez saisir un mot de passe.';return;}
+  document.getElementById('lg-err').textContent='Vérification…';
+  const{data,error}=await sb.from('app_config').select('value').eq('key','password').single();
+  if(error||!data){document.getElementById('lg-err').textContent='Erreur de connexion.';return;}
+  if(pwd===data.value){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='flex';
+    loadAll();
+  } else {
+    document.getElementById('lg-err').textContent='Mot de passe incorrect.';
+    document.getElementById('pwd').value='';
+    document.getElementById('pwd').focus();
+  }
+}
+
+/* ── DATA ──────────────────────────────────────────── */
+async function loadAll(){
+  document.getElementById('clients-list').innerHTML='<div class="loader"><div class="spin"></div> Chargement…</div>';
+  const[c,ch,p,r,cl]=await Promise.all([
+    sb.from('clients').select('*').order('nom'),
+    sb.from('chiens').select('*'),
+    sb.from('prestations').select('*').order('nom'),
+    sb.from('rdvs').select('*').order('date').order('heure'),
+    sb.from('call_logs').select('*').order('created_at',{ascending:false}),
+  ]);
+  clients=c.data||[];chiens=ch.data||[];prests=p.data||[];rdvs=r.data||[];calls=cl.data||[];
+  renderClients();renderCal();renderPrests();
+}
+
+/* ── VIEWS ─────────────────────────────────────────── */
+function showView(v){
+  view=v;
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.top-tab').forEach(x=>x.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('nav-'+v).classList.add('active');
+  closeSheet();
+  if(v==='agenda')renderCal();
+}
+
+/* ── CLIENTS ───────────────────────────────────────── */
+function filterClients(){renderClients(document.getElementById('search-input').value.toLowerCase());}
+
+function renderClients(f=''){
+  const list=document.getElementById('clients-list');
+  const fil=clients.filter(c=>c.nom.toLowerCase().includes(f)||(chOf(c.id)?.nom||'').toLowerCase().includes(f)||(chOf(c.id)?.race||'').toLowerCase().includes(f));
+  if(!fil.length){list.innerHTML='<div class="empty">Aucun résultat</div>';return;}
+  list.innerHTML=fil.map((c,i)=>{
+    const ch=chOf(c.id);const[bg,col]=av(i);
+    const rc=rdvs.filter(r=>r.client_id===c.id).length;
+    return`<div class="card" onclick="showDetail(${c.id})">
+      <div class="card-row">
+        <div class="avatar" style="background:${bg};color:${col}">${ini(c.nom)}</div>
+        <div style="flex:1">
+          <div class="card-name">${c.nom}</div>
+          <div class="phone-row">
+            <span class="phone-txt">${ftel(c.tel)}</span>
+            <div class="pbtns" onclick="event.stopPropagation()">
+              <button class="pb-call" onclick="callC('${c.tel}',event)">📞</button>
+              <button class="pb-sms"  onclick="smsC('${c.tel}',event)">💬</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${ch?`<div class="dog-chip"><span style="font-size:20px">🐕</span><div><div class="dog-chip-name">${ch.nom}</div><div class="dog-chip-details">${ch.race} · ${ch.age} ans · ${ch.poids} kg</div></div></div>`:''}
+      <div class="card-foot">
+        <div class="tags">
+          <span class="tag tag-${c.statut}">${{active:'Actif',prospect:'Prospect',inactive:'Inactif'}[c.statut]}</span>
+          ${rc?`<span class="tag tag-rdv">${rc} RDV</span>`:''}
+        </div>
+        ${ch&&ch.tarif?`<span class="tarif-pill">${ch.tarif} €</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showDetail(id){
+  detId=id;const c=clients.find(x=>x.id===id);if(!c)return;
+  const[bg,col]=av(clients.indexOf(c));const ch=chOf(id);
+  const cr=rdvs.filter(r=>r.client_id===id).sort((a,b)=>a.date.localeCompare(b.date));
+  const cc=calls.filter(l=>l.client_id===id);
+  const clbls={out:'Appel sortant',sms:'SMS envoyé',missed:'Appel manqué'};
+  const cicos={out:'📞',sms:'💬',missed:'📵'};
+  document.getElementById('sh-body').innerHTML=`
+    <div class="sh-av" style="background:${bg};color:${col}">${ini(c.nom)}</div>
+    <div class="sh-name">${c.nom}</div>
+    <div class="sh-sub">${c.email||''}</div>
+    <div class="ph-bar">
+      <button class="btn-call" onclick="callC('${c.tel}',event);logCall(${id},'out')">📞 ${ftel(c.tel)}</button>
+      <button class="btn-sms"  onclick="smsC('${c.tel}',event);logCall(${id},'sms')">💬 SMS</button>
+      <button class="btn btn-sm" onclick="logCall(${id},'missed')">📵 Manqué</button>
+    </div>
+    <span class="tag tag-${c.statut}">${{active:'Actif',prospect:'Prospect',inactive:'Inactif'}[c.statut]}</span>
+    ${ch?`<div class="dog-box">
+      <div class="dog-bh"><span style="font-size:30px">🐕</span><div><div class="dog-bn">${ch.nom}</div><div class="dog-br">${ch.race}</div></div></div>
+      <div class="dog-stats">
+        <div class="dstat"><div class="dsl">Âge</div><div class="dsv">${ch.age} ans</div></div>
+        <div class="dstat"><div class="dsl">Poids</div><div class="dsv">${ch.poids} kg</div></div>
+        <div class="dstat"><div class="dsl">Tarif</div><div class="dsv g">${ch.tarif?ch.tarif+' €':'—'}</div></div>
+      </div>
+    </div>`:''}
+    <div class="stitle">Rendez-vous (${cr.length})</div>
+    ${cr.length?cr.map(r=>{
+      const p=prests.find(x=>x.id===r.prestation_id);
+      return`<div class="rdv-it"><div class="rdv-dot"></div>
+        <div class="rdv-it-info">
+          <div class="rdv-it-title">${p?p.nom:'—'}</div>
+          <div class="rdv-it-date">${fd(r.date)} à ${(r.heure||'').slice(0,5)}${p?' · '+fdur(p.duree):''}</div>
+          <div class="rdv-it-acts">
+            <button class="btn btn-sm btn-warn" onclick="openEditRdv(${r.id})">✏️ Modifier</button>
+            <button class="btn btn-sm btn-danger" onclick="delRdv(${r.id})">Supprimer</button>
+          </div>
+        </div>
+      </div>`;
+    }).join(''):'<div style="font-size:13px;color:var(--muted)">Aucun rendez-vous</div>'}
+    <div class="stitle">Historique appels (${cc.length})</div>
+    ${cc.length?cc.map(l=>`<div class="call-it"><div class="cico ${l.type}">${cicos[l.type]}</div><div><div style="font-weight:700;font-size:13px">${clbls[l.type]}</div><div style="font-size:11px;color:var(--muted)">${fd(l.date)}</div></div></div>`).join(''):'<div style="font-size:13px;color:var(--muted)">Aucun historique</div>'}
+    <div class="stitle">Notes</div>
+    <textarea class="notes-area" placeholder="Observations..." onchange="saveNote(${id},this.value)">${c.notes||''}</textarea>
+    <div style="margin-top:14px"><button class="btn btn-sm btn-danger" onclick="delClient(${id})">Supprimer ce client</button></div>
+  `;
+  document.getElementById('sheet-bg').classList.add('open');
+}
+
+async function saveNote(id,v){await sb.from('clients').update({notes:v}).eq('id',id);const c=clients.find(x=>x.id===id);if(c)c.notes=v;}
+
+async function delClient(id){
+  if(!confirm('Supprimer ce client et toutes ses données ?'))return;
+  await sb.from('clients').delete().eq('id',id);
+  clients=clients.filter(x=>x.id!==id);chiens=chiens.filter(x=>x.client_id!==id);rdvs=rdvs.filter(x=>x.client_id!==id);
+  renderClients();renderCal();closeSheet();toast('Client supprimé');
+}
+
+async function delRdv(id){
+  if(!confirm('Supprimer ce rendez-vous ?'))return;
+  await sb.from('rdvs').delete().eq('id',id);
+  rdvs=rdvs.filter(x=>x.id!==id);
+  renderCal();
+  if(detId)showDetail(detId);
+  toast('Rendez-vous supprimé');
+}
+
+function closeSheet(e){if(!e||e.target===document.getElementById('sheet-bg'))document.getElementById('sheet-bg').classList.remove('open');}
+
+/* ── PHONE ─────────────────────────────────────────── */
+function callC(tel,e){e.stopPropagation();window.location.href='tel:'+tel;toast('Appel vers '+ftel(tel));}
+function smsC(tel,e){e.stopPropagation();window.location.href='sms:'+tel;toast('SMS vers '+ftel(tel));}
+async function logCall(cid,type){
+  const{data}=await sb.from('call_logs').insert({client_id:cid,type,note:'',date:ds(new Date())}).select().single();
+  if(data)calls.unshift(data);
+  if(detId===cid)showDetail(cid);
+  toast({out:'Appel enregistré',sms:'SMS enregistré',missed:'Appel manqué enregistré'}[type]);
+}
+
+/* ── CALENDAR ──────────────────────────────────────── */
+function changeMonth(d){curMo.setMonth(curMo.getMonth()+d);renderCal();}
+function goToday(){selDate=new Date(today);curMo=new Date(today.getFullYear(),today.getMonth(),1);renderCal();}
+
+function renderCal(){
+  const y=curMo.getFullYear(),m=curMo.getMonth();
+  document.getElementById('cal-mo').textContent=`${MFR[m]} ${y}`;
+  const g=document.getElementById('cal-grid');
+  g.innerHTML=DFR.map(d=>`<div class="cal-dh">${d}</div>`).join('');
+  let sd=new Date(y,m,1).getDay();if(sd===0)sd=7;sd--;
+  const dim=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate();
+  for(let i=0;i<sd;i++)g.innerHTML+=calDay(new Date(y,m-1,prev-sd+i+1),true);
+  for(let d=1;d<=dim;d++)g.innerHTML+=calDay(new Date(y,m,d),false);
+  const rem=(sd+dim)%7;if(rem)for(let d=1;d<=7-rem;d++)g.innerHTML+=calDay(new Date(y,m+1,d),true);
+  renderDayRdvs();
+}
+
+function calDay(d,other){
+  const dstr=ds(d),isT=dstr===ds(today),isSel=dstr===ds(selDate);
+  const dr=rdvs.filter(r=>r.date===dstr);
+  const cls=['cal-day',other?'other':'',isT?'today':'',isSel?'selected':''].filter(Boolean).join(' ');
+  const chips=dr.slice(0,2).map(r=>{const c=clients.find(x=>x.id===r.client_id),idx=c?clients.indexOf(c):0;const[bg,col]=av(idx);return`<div class="chip" style="background:${bg};color:${col}">${(r.heure||'').slice(0,5)}</div>`;}).join('');
+  return`<div class="${cls}" onclick="selDay('${dstr}')"><div class="cal-dn">${d.getDate()}</div>${chips}</div>`;
+}
+
+function selDay(dstr){selDate=new Date(dstr+'T12:00:00');renderCal();}
+
+function renderDayRdvs(){
+  const dstr=ds(selDate);
+  document.getElementById('day-lbl').textContent=dstr===ds(today)?'Aujourd\'hui':fd(dstr);
+  const dr=rdvs.filter(r=>r.date===dstr).sort((a,b)=>(a.heure||'').localeCompare(b.heure||''));
+  const el=document.getElementById('day-rdvs');
+  if(!dr.length){el.innerHTML='<div style="font-size:13px;color:var(--muted);padding:4px 0">Aucun rendez-vous</div>';return;}
+  el.innerHTML=dr.map(r=>{
+    const c=clients.find(x=>x.id===r.client_id),p=prests.find(x=>x.id===r.prestation_id);
+    return`<div class="day-rdv">
+      <div class="drt">${(r.heure||'').slice(0,5)}${p?' · '+fdur(p.duree):''}</div>
+      <div class="drn">${p?p.nom:'—'}</div>
+      <div class="drc">${c?c.nom+' — '+(chOf(c.id)?.nom||''):''}</div>
+      <div class="day-rdv-acts">
+        <button class="btn-call" style="font-size:12px;padding:5px 12px" onclick="callC('${c?.tel||''}',event);logCall(${c?.id},'out')">📞 Appeler</button>
+        <button class="btn-sms"  style="font-size:12px;padding:5px 12px" onclick="smsC('${c?.tel||''}',event);logCall(${c?.id},'sms')">💬 SMS</button>
+        <button class="btn btn-sm btn-warn" onclick="openEditRdv(${r.id})">✏️ Modifier</button>
+        <button class="btn btn-sm btn-danger" onclick="delRdv(${r.id})">✕</button>
+      </div>
+      ${p&&p.tarif?`<div style="font-size:12px;color:var(--em);font-weight:700;margin-top:6px">${p.tarif} €</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+/* ── PRESTATIONS ───────────────────────────────────── */
+function renderPrests(){
+  const list=document.getElementById('prest-list');
+  if(!prests.length){list.innerHTML='<div class="empty">Aucune prestation</div>';return;}
+  list.innerHTML=prests.map(p=>{
+    const cat=CATS[p.categorie]||{l:p.categorie,bg:'#F1EFE8',c:'#444441'};
+    return`<div class="pc">
+      <div style="flex:1">
+        <div class="pc-name">${p.nom}</div>
+        <div class="pc-meta">
+          <span class="catpill" style="background:${cat.bg};color:${cat.c}">${cat.l}</span>
+          <span class="pc-dur">${fdur(p.duree)}</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="pc-tar">${p.tarif>0?p.tarif+' €':'Gratuit'}</span>
+        <button class="btn btn-sm btn-warn" onclick="openEditPrest(${p.id})">✏️</button>
+        <button class="btn btn-sm btn-danger" onclick="delPrest(${p.id})">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function delPrest(id){
+  if(!confirm('Supprimer cette prestation ?'))return;
+  await sb.from('prestations').delete().eq('id',id);
+  prests=prests.filter(p=>p.id!==id);renderPrests();toast('Prestation supprimée');
+}
+
+/* ── MODAL ─────────────────────────────────────────── */
+function openFab(){const a={clients:'client',agenda:'rdv',prestations:'prestation'};openModal(a[view]);}
+
+function popts(selId=null){
+  return prests.map(p=>`<option value="${p.id}" ${selId===p.id?'selected':''}>${p.nom} — ${p.tarif>0?p.tarif+' €':'Gratuit'} (${fdur(p.duree)})</option>`).join('');
+}
+function copts(selId=null){
+  return clients.map(c=>`<option value="${c.id}" ${selId===c.id?'selected':''}>${c.nom}${chOf(c.id)?' — '+chOf(c.id).nom:''}</option>`).join('');
+}
+
+/* Ouvrir modal édition RDV */
+function openEditRdv(id){
+  const r=rdvs.find(x=>x.id===id);if(!r)return;
+  editRdvId=id; mtype='rdv-edit';
+  document.getElementById('mod-tit').textContent='Modifier le rendez-vous';
+  document.getElementById('mod-body').innerHTML=`
+    <div class="fg"><label class="fl">Prestation</label><select class="fi" id="r-p">${popts(r.prestation_id)}</select></div>
+    <div class="fg"><label class="fl">Client</label><select class="fi" id="r-c">${copts(r.client_id)}</select></div>
+    <div class="fr">
+      <div class="fg"><label class="fl">Date</label><input class="fi" id="r-d" type="date" value="${r.date}"/></div>
+      <div class="fg"><label class="fl">Heure</label><input class="fi" id="r-h" type="time" value="${(r.heure||'').slice(0,5)}"/></div>
+    </div>
+    <div class="fg"><label class="fl">Notes</label><input class="fi" id="r-n" value="${r.notes||''}" placeholder="Observations..."/></div>`;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+/* Ouvrir modal édition Prestation */
+function openEditPrest(id){
+  const p=prests.find(x=>x.id===id);if(!p)return;
+  mtype='prestation-edit'; editRdvId=id;
+  document.getElementById('mod-tit').textContent='Modifier la prestation';
+  document.getElementById('mod-body').innerHTML=`
+    <div class="fg"><label class="fl">Nom</label><input class="fi" id="p-n" value="${p.nom}"/></div>
+    <div class="fg"><label class="fl">Catégorie</label><select class="fi" id="p-c">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${p.categorie===k?'selected':''}>${v.l}</option>`).join('')}</select></div>
+    <div class="fr">
+      <div class="fg"><label class="fl">Durée (min)</label><input class="fi" id="p-d" type="number" min="5" step="5" value="${p.duree}"/></div>
+      <div class="fg"><label class="fl">Tarif (€)</label><input class="fi" id="p-t" type="number" min="0" value="${p.tarif}"/></div>
+    </div>`;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function openModal(type){
+  mtype=type; editRdvId=null;
+  if(type==='client'){
+    document.getElementById('mod-tit').textContent='Nouveau client';
+    document.getElementById('mod-body').innerHTML=`
+      <div class="sep">Propriétaire</div>
+      <div class="fr">
+        <div class="fg"><label class="fl">Prénom & Nom</label><input class="fi" id="f-nom" placeholder="Sophie Martin"/></div>
+        <div class="fg"><label class="fl">Téléphone</label><input class="fi" id="f-tel" type="tel" placeholder="06 00 00 00 00"/></div>
+      </div>
+      <div class="fg"><label class="fl">Email</label><input class="fi" id="f-email" type="email" placeholder="email@exemple.com"/></div>
+      <div class="fg"><label class="fl">Statut</label>
+        <select class="fi" id="f-statut"><option value="prospect">Prospect</option><option value="active">Actif</option><option value="inactive">Inactif</option></select>
+      </div>
+      <div class="sep">Animal</div>
+      <div class="fr">
+        <div class="fg"><label class="fl">Nom du chien</label><input class="fi" id="f-cn" placeholder="Caramel"/></div>
+        <div class="fg"><label class="fl">Race</label><input class="fi" id="f-race" placeholder="Golden Retriever"/></div>
+      </div>
+      <div class="fr3">
+        <div class="fg"><label class="fl">Âge (ans)</label><input class="fi" id="f-age" type="number" min="0" placeholder="3"/></div>
+        <div class="fg"><label class="fl">Poids (kg)</label><input class="fi" id="f-pds" type="number" min="0" step="0.1" placeholder="12"/></div>
+        <div class="fg"><label class="fl">Tarif (€)</label><input class="fi" id="f-tar" type="number" min="0" placeholder="50"/></div>
+      </div>`;
+  } else if(type==='rdv'){
+    document.getElementById('mod-tit').textContent='Nouveau rendez-vous';
+    document.getElementById('mod-body').innerHTML=`
+      <div class="fg"><label class="fl">Prestation</label><select class="fi" id="r-p">${popts()}</select></div>
+      <div class="fg"><label class="fl">Client</label><select class="fi" id="r-c">${copts()}</select></div>
+      <div class="fr">
+        <div class="fg"><label class="fl">Date</label><input class="fi" id="r-d" type="date" value="${ds(selDate)}"/></div>
+        <div class="fg"><label class="fl">Heure</label><input class="fi" id="r-h" type="time" value="09:00"/></div>
+      </div>
+      <div class="fg"><label class="fl">Notes</label><input class="fi" id="r-n" placeholder="Observations..."/></div>`;
+  } else if(type==='prestation'){
+    document.getElementById('mod-tit').textContent='Nouvelle prestation';
+    document.getElementById('mod-body').innerHTML=`
+      <div class="fg"><label class="fl">Nom</label><input class="fi" id="p-n" placeholder="Toilettage complet"/></div>
+      <div class="fg"><label class="fl">Catégorie</label><select class="fi" id="p-c">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('')}</select></div>
+      <div class="fr">
+        <div class="fg"><label class="fl">Durée (min)</label><input class="fi" id="p-d" type="number" min="5" step="5" value="60"/></div>
+        <div class="fg"><label class="fl">Tarif (€)</label><input class="fi" id="p-t" type="number" min="0" value="0"/></div>
+      </div>`;
+  }
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal(e){if(!e||e.target===document.getElementById('modal-bg')){document.getElementById('modal-bg').classList.remove('open');editRdvId=null;}}
+
+async function saveModal(){
+  /* ── édition RDV ── */
+  if(mtype==='rdv-edit'){
+    const upd={
+      prestation_id:parseInt(document.getElementById('r-p').value),
+      client_id:parseInt(document.getElementById('r-c').value),
+      date:document.getElementById('r-d').value,
+      heure:document.getElementById('r-h').value,
+      notes:document.getElementById('r-n').value||''
+    };
+    const{data}=await sb.from('rdvs').update(upd).eq('id',editRdvId).select().single();
+    if(data){
+      const idx=rdvs.findIndex(x=>x.id===editRdvId);
+      if(idx>=0)rdvs[idx]=data;
+      renderCal();
+      if(detId)showDetail(detId);
+      toast('Rendez-vous modifié !');
+    }
+  /* ── édition prestation ── */
+  } else if(mtype==='prestation-edit'){
+    const upd={nom:document.getElementById('p-n').value.trim(),categorie:document.getElementById('p-c').value,duree:parseInt(document.getElementById('p-d').value)||60,tarif:parseFloat(document.getElementById('p-t').value)||0};
+    const{data}=await sb.from('prestations').update(upd).eq('id',editRdvId).select().single();
+    if(data){const idx=prests.findIndex(x=>x.id===editRdvId);if(idx>=0)prests[idx]=data;renderPrests();toast('Prestation modifiée !');}
+  /* ── nouveau client ── */
+  } else if(mtype==='client'){
+    const nom=document.getElementById('f-nom').value.trim();if(!nom)return;
+    const{data:c}=await sb.from('clients').insert({nom,tel:document.getElementById('f-tel').value.replace(/\s/g,'')||'',email:document.getElementById('f-email').value||'',statut:document.getElementById('f-statut').value,notes:''}).select().single();
+    if(c){
+      clients.push(c);
+      const cn=document.getElementById('f-cn').value;
+      if(cn){const{data:ch}=await sb.from('chiens').insert({client_id:c.id,nom:cn,race:document.getElementById('f-race').value||'',age:parseFloat(document.getElementById('f-age').value)||0,poids:parseFloat(document.getElementById('f-pds').value)||0,tarif:parseFloat(document.getElementById('f-tar').value)||0}).select().single();if(ch)chiens.push(ch);}
+      renderClients();toast('Client ajouté !');
+    }
+  /* ── nouveau RDV ── */
+  } else if(mtype==='rdv'){
+    const{data:r}=await sb.from('rdvs').insert({client_id:parseInt(document.getElementById('r-c').value),prestation_id:parseInt(document.getElementById('r-p').value),date:document.getElementById('r-d').value,heure:document.getElementById('r-h').value,notes:document.getElementById('r-n').value||''}).select().single();
+    if(r){rdvs.push(r);renderCal();toast('Rendez-vous ajouté !');}
+  /* ── nouvelle prestation ── */
+  } else if(mtype==='prestation'){
+    const nom=document.getElementById('p-n').value.trim();if(!nom)return;
+    const{data:p}=await sb.from('prestations').insert({nom,categorie:document.getElementById('p-c').value,duree:parseInt(document.getElementById('p-d').value)||60,tarif:parseFloat(document.getElementById('p-t').value)||0}).select().single();
+    if(p){prests.push(p);renderPrests();toast('Prestation ajoutée !');}
+  }
+  document.getElementById('modal-bg').classList.remove('open');
+  editRdvId=null;
+}
+</script>
+</body>
+</html>
